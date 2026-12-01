@@ -125,6 +125,17 @@ h1 { margin: 0; font: 600 1rem var(--sans); }
   margin-top: 1rem;
 }
 .note { margin: 0; color: var(--muted); font: 0.875rem/1.4 var(--sans); }
+/* Connects the editor to the newest text. The note wraps to stay clear of it. */
+.composer-footer { position: relative; }
+.composer-footer .note { max-width: calc(50% - 1rem); }
+.composer:has(+ .posts > .post) .composer-footer::after {
+  content: '';
+  position: absolute;
+  top: -1rem; /* The footer's margin. */
+  bottom: -3rem; /* The composer's padding. */
+  left: calc(50% - 1px);
+  border-left: 2px dotted var(--accent);
+}
 .error { color: var(--error); }
 
 /* Texts */
@@ -145,9 +156,8 @@ h1 { margin: 0; font: 600 1rem var(--sans); }
   position: absolute;
   bottom: calc(100% + 1px); /* Clears the box's border. */
   left: calc(50% - 1px);
-  width: 2px;
   height: var(--post-gap);
-  background: var(--accent);
+  border-left: 2px dotted var(--accent);
 }
 .post > time { color: var(--muted); font: 0.875rem var(--sans); }
 .post h2 { margin: 0.35rem 0 0; font-size: 1.75rem; line-height: 1.25; text-wrap: balance; }
