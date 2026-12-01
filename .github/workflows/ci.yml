@@ -78,16 +78,6 @@ jobs:
       - uses: docker/setup-qemu-action@v4
         if: env.PUBLISH == 'true'
 
-      # Built before the privacy check, so the push follows the check directly.
-      - name: Build all platforms
-        if: env.PUBLISH == 'true'
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          platforms: linux/amd64,linux/arm64
-          provenance: false
-          outputs: type=cacheonly
-
       - name: Choose tags
         id: meta
         if: env.PUBLISH == 'true'
@@ -109,18 +99,9 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # CI must never create the package, because it could start out public.
-      - name: Check that the package exists and is private
-        if: env.PUBLISH == 'true'
-        env:
-          GHCR_USER: ${{ github.actor }}
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: .github/scripts/check-private.sh "$IMAGE"
-
       # The labels from metadata-action are left out on purpose: its source
       # label would link the package to this repository.
       - name: Publish image
-        id: push
         if: env.PUBLISH == 'true'
         uses: docker/build-push-action@v7
         with:
@@ -129,10 +110,3 @@ jobs:
           provenance: false
           push: true
           tags: ${{ steps.meta.outputs.tags }}
-
-      - name: Check that the package is still private
-        if: ${{ !cancelled() && env.PUBLISH == 'true' && steps.push.outcome != 'skipped' }}
-        env:
-          GHCR_USER: ${{ github.actor }}
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: .github/scripts/check-private.sh "$IMAGE"

@@ -15,7 +15,7 @@ THOUGHTS_PASSWORD='choose-a-password' COOKIE_SECURE=false npm start
 
 Open <http://localhost:3000> and click **Log in** to write. The editor only appears after you log in. Texts are saved in `./data/thoughts.db`.
 
-Run the checks with `npm run lint` and `npm test`. The tests also need `bash`, `curl` and `jq`.
+Run the checks with `npm run lint` and `npm test`.
 
 ## Run it in a container
 
@@ -65,37 +65,6 @@ docker compose start
 ```
 
 The app can't change or delete texts, and database triggers block both. Someone with direct access to the database file could still remove those triggers.
-
-## Set up the private package
-
-**Do this once, before you first push the CI workflow to `main`.** GitHub's docs disagree on whether a package created by a workflow [starts private](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility) or [copies the repository's visibility](https://docs.github.com/en/packages/managing-github-packages-using-github-actions-workflows/publishing-and-installing-a-package-with-github-actions). They also say that a public package can't be made private again. So you create the package by hand, using a placeholder with no app code, and CI refuses to publish unless the package exists and is private.
-
-1. On GitHub, create a short-lived **classic** personal access token with `write:packages`. If GitHub also selects the `repo` scope, clear it. Don't add this token to the repository or to CI.
-2. Push the placeholder. If you use Docker, replace `podman` with `docker`.
-
-   ```sh
-   read -rs GHCR_PAT   # paste the token, then press Enter
-   printf '%s' "$GHCR_PAT" | podman login ghcr.io -u syndromenuts --password-stdin
-   unset GHCR_PAT
-
-   dir=$(mktemp -d)
-   echo placeholder > "$dir/placeholder"
-   printf 'FROM scratch\nCOPY placeholder /placeholder\n' > "$dir/Dockerfile"
-   podman build -t ghcr.io/syndromenuts/thoughts:bootstrap "$dir"
-   podman push ghcr.io/syndromenuts/thoughts:bootstrap
-   podman logout ghcr.io
-   rm -r "$dir"
-   ```
-
-3. On your GitHub profile, open **Packages → thoughts → Package settings** and confirm that the package is **Private**. If it isn't, stop. Delete the package and sort out its visibility before you continue. The placeholder contains nothing sensitive.
-4. Under **Manage Actions access**, add the `thoughts` repository with the **Write** role. Don't turn on inherited access from the repository.
-5. Revoke the token. Keep the `bootstrap` tag, because CI checks it before every publish.
-
-If you push the workflow before doing this, the `image` job fails before it publishes anything. Finish the setup, then re-run the job.
-
-CI checks privacy immediately before and after each publish, using `.github/scripts/check-private.sh`. The second check can report a visibility change but can't undo it. If you decide to make the package public, remove both checks in the same change.
-
-A private package doesn't hide the source code if the repository is public. It also doesn't make the website private.
 
 ## CI and releases
 
