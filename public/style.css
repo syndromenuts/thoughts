@@ -12,6 +12,8 @@
   --sans: system-ui, sans-serif;
   /* Each text's height on the timeline. Smaller means faster scrolling. */
   --marker-height: 8px;
+  /* The space between texts, which the connecting line fills. */
+  --post-gap: 3.5rem;
 }
 
 * { box-sizing: border-box; }
@@ -128,19 +130,25 @@ h1 { margin: 0; font: 600 1rem var(--sans); }
 /* Texts */
 
 .posts { padding-bottom: 4rem; }
-.post { position: relative; padding-block: 2.5rem; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
-.post + .post { border-top: 0; }
-/* Connects each text to the one above, across the padding between them. */
+.post {
+  position: relative;
+  padding: 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.post + .post { margin-top: var(--post-gap); }
+/* Connects each box to the one above, across the gap between them. */
 .post + .post::before {
   content: '';
   position: absolute;
-  top: -1.75rem;
+  bottom: calc(100% + 1px); /* Clears the box's border. */
   left: calc(50% - 1px);
   width: 2px;
-  height: 3.5rem;
+  height: var(--post-gap);
   background: var(--accent);
 }
-.page header + .posts .post:first-child { border-top: 0; padding-top: 1rem; }
 .post > time { color: var(--muted); font: 0.875rem var(--sans); }
 .post h2 { margin: 0.35rem 0 0; font-size: 1.75rem; line-height: 1.25; text-wrap: balance; }
 .empty { color: var(--muted); }
@@ -276,5 +284,6 @@ h1 { margin: 0; font: 600 1rem var(--sans); }
   .current-label { left: 1.1rem; }
   .marker-title { display: none; }
   .composer-footer { flex-direction: column; align-items: flex-start; }
+  .post { padding: 1rem; }
   .post h2, .title-input { font-size: 1.45rem; }
 }
