@@ -128,7 +128,18 @@ h1 { margin: 0; font: 600 1rem var(--sans); }
 /* Texts */
 
 .posts { padding-bottom: 4rem; }
-.post { padding-block: 2.5rem; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.post { position: relative; padding-block: 2.5rem; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.post + .post { border-top: 0; }
+/* Connects each text to the one above, across the padding between them. */
+.post + .post::before {
+  content: '';
+  position: absolute;
+  top: -1.75rem;
+  left: calc(50% - 1px);
+  width: 2px;
+  height: 3.5rem;
+  background: var(--accent);
+}
 .page header + .posts .post:first-child { border-top: 0; padding-top: 1rem; }
 .post > time { color: var(--muted); font: 0.875rem var(--sans); }
 .post h2 { margin: 0.35rem 0 0; font-size: 1.75rem; line-height: 1.25; text-wrap: balance; }
