@@ -102,10 +102,11 @@ ${posts.length ? posts.map(renderArticle).join('\n') : '<p class="empty" id="emp
 <aside class="timeline">
   <div class="rail" id="rail" role="region" aria-label="Timeline" tabindex="0">
     <ol id="markers">
-${signedIn ? '<li class="marker">Now</li>' : ''}
+${signedIn ? '<li class="marker"><span>Now</span></li>' : ''}
 ${posts.map(renderMarker).join('\n')}
     </ol>
   </div>
+  <div class="current-label" id="current-label" aria-hidden="true"></div>
 </aside>
 </div>`,
   });

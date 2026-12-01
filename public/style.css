@@ -10,7 +10,8 @@
   --error: light-dark(#a8322a, #f09a92);
   --serif: Charter, 'Bitstream Charter', 'Sitka Text', Cambria, Georgia, serif;
   --sans: system-ui, sans-serif;
-  --marker-height: 4.5rem;
+  /* Each text's height on the timeline. Smaller means faster scrolling. */
+  --marker-height: 8px;
 }
 
 * { box-sizing: border-box; }
@@ -187,8 +188,10 @@ h1 { margin: 0; font: 600 1rem var(--sans); }
   overscroll-behavior: contain;
   scrollbar-width: none;
   border-left: 1px solid var(--line);
-  cursor: ns-resize;
+  cursor: grab;
+  user-select: none;
 }
+.rail.dragging { cursor: grabbing; }
 .rail::-webkit-scrollbar { display: none; }
 .rail:focus-visible { outline-offset: -2px; }
 
@@ -199,23 +202,46 @@ h1 { margin: 0; font: 600 1rem var(--sans); }
   padding-block: calc(50dvh - var(--marker-height) / 2);
   list-style: none;
 }
-.marker {
+.marker { position: relative; height: var(--marker-height); }
+.marker::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 10px;
+  height: 1px;
+  background: var(--muted);
+}
+.marker[aria-current]::before { width: 14px; background: var(--accent); }
+/* Only screen readers use these. Everyone else sees .current-label. */
+.marker > * {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Stays beside the dot, and lets drags through to the timeline. */
+.current-label {
+  position: absolute;
+  top: 50%;
+  right: 0.25rem;
+  left: 1.5rem;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  height: var(--marker-height);
-  padding-left: 1.25rem;
-  color: var(--muted);
-  user-select: none;
+  font-weight: 600;
+  transform: translateY(-50%);
+  pointer-events: none;
 }
 .marker-title {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   overflow-wrap: anywhere;
 }
-.marker[aria-current] { color: var(--text); font-weight: 600; }
 
 /* Login */
 
@@ -233,11 +259,10 @@ h1 { margin: 0; font: 600 1rem var(--sans); }
 .login p { margin: 0; font-size: 0.95rem; }
 
 @media (max-width: 50rem) {
-  :root { --marker-height: 3.5rem; }
   body { font-size: 1.0625rem; }
   .page { grid-template-columns: minmax(0, 1fr) 4.25rem; gap: 1rem; padding-inline: 1rem 0; }
   .timeline { font-size: 0.75rem; }
-  .marker { padding-inline: 0.75rem 0.25rem; }
+  .current-label { left: 1.1rem; }
   .marker-title { display: none; }
   .composer-footer { flex-direction: column; align-items: flex-start; }
   .post h2, .title-input { font-size: 1.45rem; }

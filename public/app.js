@@ -1,6 +1,7 @@
 const posts = document.getElementById('posts');
 const rail = document.getElementById('rail');
 const markers = document.getElementById('markers');
+const currentLabel = document.getElementById('current-label');
 
 /* ---------- Scroll sync between the texts and the timeline ---------- */
 
@@ -44,6 +45,8 @@ function highlight() {
   current?.removeAttribute('aria-current');
   current = nearest.marker;
   current.setAttribute('aria-current', 'true');
+  // The ticks are too close together for labels, so only this one is shown.
+  currentLabel.replaceChildren(...[...current.children].map((child) => child.cloneNode(true)));
 }
 
 function sync() {
@@ -109,6 +112,28 @@ for (const type of ['wheel', 'touchstart', 'pointerdown', 'keydown']) {
 }
 window.addEventListener('scroll', () => onScroll('page'), { passive: true });
 rail.addEventListener('scroll', () => onScroll('rail'), { passive: true });
+
+// Mouse dragging. Touchscreens already scroll the timeline by swiping. Moving
+// by the pointer's distance means that a plain click never jumps anywhere.
+let dragY = null;
+rail.addEventListener('pointerdown', (event) => {
+  if (event.pointerType !== 'mouse' || event.button !== 0) return;
+  dragY = event.clientY;
+  rail.setPointerCapture(event.pointerId); // Keeps dragging outside the timeline.
+  rail.classList.add('dragging');
+});
+rail.addEventListener('pointermove', (event) => {
+  if (dragY === null) return;
+  driver = 'rail';
+  sides.rail.set(sides.rail.get() + dragY - event.clientY);
+  dragY = event.clientY;
+});
+// Also fires after the button is released or the drag is cancelled.
+rail.addEventListener('lostpointercapture', () => {
+  dragY = null;
+  rail.classList.remove('dragging');
+});
+
 window.addEventListener('resize', queueMeasure);
 document.fonts?.ready.then(queueMeasure);
 
