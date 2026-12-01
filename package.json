@@ -1,0 +1,23 @@
+{
+  "name": "thoughts",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test",
+    "lint": "eslint . --max-warnings 0"
+  },
+  "dependencies": {
+    "sanitize-html": "^2.18.2",
+    "trix": "^2.1.19"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "globals": "^17.14.0"
+  }
+}

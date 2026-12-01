@@ -1,0 +1,17 @@
+services:
+  thoughts:
+    image: ghcr.io/syndromenuts/thoughts:latest
+    build: .
+    restart: unless-stopped
+    ports:
+      # Only reachable from this machine. Put an HTTPS reverse proxy in front.
+      - "127.0.0.1:3000:3000"
+    environment:
+      THOUGHTS_PASSWORD: ${THOUGHTS_PASSWORD:?Set THOUGHTS_PASSWORD in .env}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      TZ: ${TZ:-UTC}
+    volumes:
+      - thoughts-data:/data
+
+volumes:
+  thoughts-data:

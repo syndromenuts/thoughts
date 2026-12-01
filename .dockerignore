@@ -1,0 +1,9 @@
+# Ignore everything except what the image needs.
+*
+!package.json
+!package-lock.json
+!auth.js
+!db.js
+!render.js
+!server.js
+!public
