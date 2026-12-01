@@ -70,29 +70,27 @@ h1 { margin: 0; font: 600 1rem var(--sans); }
 }
 .composer[inert] { opacity: 0.6; }
 
+/* The box is a .post and the contents are .content, like a published text. */
+.composer .post { display: flex; flex: 1; flex-direction: column; }
 .title-input {
   width: 100%;
-  margin-bottom: 1rem;
-  padding: 0.25rem 0;
+  margin: 0.35rem 0 0;
+  padding: 0;
   border: 0;
-  border-bottom: 1px solid var(--line);
   background: none;
   color: var(--text);
-  font: 600 1.75rem/1.3 var(--serif);
+  font: 700 1.75rem/1.25 var(--serif);
 }
-.title-input:focus { outline: 0; border-color: var(--accent); }
+.title-input:focus { outline: 0; }
 ::placeholder { color: var(--muted); opacity: 1; }
 
 .composer trix-editor {
   flex: 1;
   min-height: 12rem;
-  padding: 1rem;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--surface);
-  overflow-wrap: anywhere;
+  padding: 0;
+  border: 0;
 }
-.composer trix-editor:focus { outline: 0; border-color: var(--accent); }
+.composer trix-editor:focus { outline: 0; }
 .composer trix-editor:empty::before { color: var(--muted); }
 
 .composer trix-toolbar .trix-button-group--file-tools { display: none; }
@@ -159,22 +157,23 @@ h1 { margin: 0; font: 600 1rem var(--sans); }
   height: var(--post-gap);
   border-left: 2px dotted var(--accent);
 }
-.post > time { color: var(--muted); font: 0.875rem var(--sans); }
+.post > time, .post-date { color: var(--muted); font: 0.875rem var(--sans); }
 .post h2 { margin: 0.35rem 0 0; font-size: 1.75rem; line-height: 1.25; text-wrap: balance; }
 .empty { color: var(--muted); }
 
 .content { margin-top: 0.75rem; }
 .content > :first-child { margin-top: 0; }
 .content > :last-child { margin-bottom: 0; }
-.content h3, .composer trix-editor h1 { margin: 1.25rem 0 0.5rem; font: 600 1.3rem/1.3 var(--serif); }
-.content blockquote, .composer trix-editor blockquote {
+/* Headings are h1 in the editor and h3 once published. */
+.content h1, .content h3 { margin: 1.25rem 0 0.5rem; font: 600 1.3rem/1.3 var(--serif); }
+.content blockquote {
   margin: 1rem 0;
   padding: 0 0 0 1rem;
   border: 0 solid var(--line);
   border-left-width: 3px;
   color: var(--muted);
 }
-.content pre, .composer trix-editor pre {
+.content pre {
   padding: 0.9rem;
   border-radius: 6px;
   background: light-dark(#e9eef0, #262f33);

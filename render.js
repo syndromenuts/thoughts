@@ -67,10 +67,16 @@ ${body}
 </html>`;
 }
 
+// Laid out like renderArticle, so a draft looks the way it will once published.
+// The toolbar is placed here because Trix would otherwise put it inside the box.
 const EDITOR = `<form class="composer" id="composer" data-stop>
-  <input class="title-input" id="title" type="text" maxlength="200" placeholder="Title (optional)" aria-label="Title (optional)" autocomplete="off">
-  <input id="content" type="hidden">
-  <trix-editor input="content" placeholder="What are you thinking?" aria-label="Contents"></trix-editor>
+  <trix-toolbar id="toolbar"></trix-toolbar>
+  <div class="post">
+    <div><span class="post-date">Now</span></div>
+    <input class="title-input" id="title" type="text" maxlength="200" placeholder="Title (optional)" aria-label="Title (optional)" autocomplete="off">
+    <input id="content" type="hidden">
+    <trix-editor class="content" input="content" toolbar="toolbar" placeholder="What are you thinking?" aria-label="Contents"></trix-editor>
+  </div>
   <div class="composer-footer">
     <p class="note" id="status" role="status">Once published, a text can’t be changed or removed.</p>
     <button type="submit">Publish</button>
