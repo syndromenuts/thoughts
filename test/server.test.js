@@ -9,9 +9,10 @@ import { afterEach, beforeEach, test } from 'node:test';
 import { createAuth } from '../auth.js';
 import { openDb } from '../db.js';
 import { createApp } from '../server.js';
+import { toSentences } from '../transcribe.js';
 
 const PASSWORD = 'correct horse & battery=staple';
-let dir, dbPath, db, server, base, clock, cookie;
+let dir, dbPath, db, server, base, clock, cookie, transcriber;
 
 beforeEach(async () => {
   dir = mkdtempSync(join(tmpdir(), 'thoughts-test-'));
@@ -20,7 +21,8 @@ beforeEach(async () => {
   clock = Date.now();
   const auth = createAuth({ password: PASSWORD, now: () => clock });
   cookie = auth.sessionCookie().split(';')[0];
-  server = createApp({ db, auth });
+  transcriber = { calls: [], result: [], transcribe: async (samples) => (transcriber.calls.push(samples), transcriber.result) };
+  server = createApp({ db, auth, transcriber });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   base = `http://127.0.0.1:${server.address().port}`;
 });
@@ -221,4 +223,153 @@ test('will not start without a password', () => {
   });
   assert.equal(result.status, 1);
   assert.match(result.stderr.toString(), /THOUGHTS_PASSWORD must be set/);
+});
+
+// The first bytes of a WebM file, which is what most browsers record.
+const WEBM = Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.from('fake opus audio data')]);
+const recording = (fields = {}) => ({
+  type: 'audio/webm;codecs=opus',
+  audio: WEBM.toString('base64'),
+  duration: 4.2,
+  transcript: [
+    { text: 'Hello there.', start: 0.1, end: 1.2, words: [[0.1, 0.5], [0.6, 1.2]] },
+    { text: 'A second <b>sentence</b>', start: 1.5, end: 3, words: [[1.5, 2], [2, 2.5], [2.5, 3]] },
+  ],
+  ...fields,
+});
+
+test('publishes a voice recording with a timed, folded transcript', async () => {
+  const id = randomUUID();
+  const response = await post({ id, title: '', content: '', recording: recording() });
+  assert.equal(response.status, 201);
+  const { article, marker } = await response.json();
+  assert.match(marker, /Voice recording/);
+  assert.match(article, new RegExp(`<audio controls preload="metadata" src="/recordings/${id}">`));
+  assert.match(article, /0:04/);
+  // The player comes before the transcript, which starts folded.
+  assert.ok(article.indexOf('<audio') < article.indexOf('<details class="transcript">'));
+  assert.doesNotMatch(article, /<details[^>]* open/);
+  assert.match(article, /<span class="sentence" data-start="0.1" data-end="1.2"><span data-start="0.1" data-end="0.5">Hello<\/span>/);
+  assert.match(article, /&lt;b&gt;sentence&lt;\/b&gt;/);
+
+  const page = await home();
+  assert.match(page, /data-transcript/);
+  assert.match((await fetch(base)).headers.get('content-security-policy'), /media-src 'self' blob:/);
+
+  const audio = await fetch(`${base}/recordings/${id}`);
+  assert.equal(audio.status, 200);
+  assert.equal(audio.headers.get('content-type'), 'audio/webm;codecs=opus');
+  assert.equal(audio.headers.get('accept-ranges'), 'bytes');
+  assert.deepEqual(Buffer.from(await audio.arrayBuffer()), WEBM);
+
+  const partial = await fetch(`${base}/recordings/${id}`, { headers: { Range: 'bytes=0-3' } });
+  assert.equal(partial.status, 206);
+  assert.equal(partial.headers.get('content-range'), `bytes 0-3/${WEBM.length}`);
+  assert.deepEqual(Buffer.from(await partial.arrayBuffer()), WEBM.subarray(0, 4));
+  const tail = await fetch(`${base}/recordings/${id}`, { headers: { Range: 'bytes=-5' } });
+  assert.deepEqual(Buffer.from(await tail.arrayBuffer()), WEBM.subarray(-5));
+  const outside = await fetch(`${base}/recordings/${id}`, { headers: { Range: 'bytes=999-' } });
+  assert.equal(outside.status, 416);
+
+  assert.equal((await fetch(`${base}/recordings/${randomUUID()}`)).status, 404);
+  assert.equal((await fetch(`${base}/recordings/1`)).status, 404);
+});
+
+test('keeps word times only while they match the words', async () => {
+  const transcript = [
+    { text: 'Corrected  wordz here', start: 0, end: 1, words: [[0, 0.3], [0.3, 0.6], [0.6, 1]] },
+    { text: 'One extra word added', start: 1, end: 2, words: [[1, 1.5], [1.5, 2]] },
+    { text: '   ', start: 2, end: 3, words: null },
+  ];
+  await post({ recording: recording({ transcript }) });
+  const [{ recording: saved, content }] = db.listPosts();
+  assert.equal(content, '');
+  assert.deepEqual(saved.transcript, [
+    { text: 'Corrected wordz here', start: 0, end: 1, words: [[0, 0.3], [0.3, 0.6], [0.6, 1]] },
+    { text: 'One extra word added', start: 1, end: 2, words: null },
+  ]);
+  assert.match(await home(), /<span class="sentence" data-start="1" data-end="2">One extra word added<\/span>/);
+});
+
+test('rejects invalid recordings', async () => {
+  const bad = [
+    { type: 'text/html' },
+    { type: 'audio/ogg' }, // The bytes are WebM.
+    { audio: Buffer.from('<html>not audio</html>').toString('base64') },
+    { audio: 'not base64!' },
+    { duration: -1 },
+    { duration: 'long' },
+    { transcript: 'text' },
+    { transcript: [{ text: 'x', start: 2, end: 1 }] },
+    { transcript: [{ text: 5, start: 0, end: 1 }] },
+  ];
+  for (const fields of bad) assert.equal((await post({ recording: recording(fields) })).status, 400, JSON.stringify(fields));
+  const huge = Buffer.concat([WEBM, Buffer.alloc(13 * 1024 * 1024)]).toString('base64');
+  assert.equal((await post({ recording: recording({ audio: huge }) })).status, 413);
+  assert.equal(db.listPosts().length, 0);
+});
+
+test('retrying a voice draft never adds or changes a recording', async () => {
+  const id = randomUUID();
+  assert.equal((await post({ id, recording: recording() })).status, 201);
+  assert.equal((await post({ id, recording: recording() })).status, 200);
+  const transcript = [{ text: 'Different', start: 0, end: 1, words: null }];
+  assert.equal((await post({ id, recording: recording({ transcript }) })).status, 409);
+  assert.equal((await post({ id })).status, 409);
+  assert.equal(db.listPosts().length, 1);
+
+  const direct = new DatabaseSync(dbPath);
+  try {
+    assert.throws(() => direct.exec("UPDATE recordings SET type = 'audio/ogg'"), /cannot be changed/);
+    assert.throws(() => direct.exec('DELETE FROM recordings'), /cannot be deleted/);
+  } finally {
+    direct.close();
+  }
+});
+
+test('transcribes 16 kHz PCM for the owner only', async () => {
+  const transcribe = (body, headers = {}) =>
+    fetch(`${base}/transcriptions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/octet-stream', Cookie: cookie, ...headers },
+      body,
+    });
+  const pcm = new Int16Array([0, 16384, -32768, 32767]);
+  transcriber.result = [{ text: 'Hi.', start: 0, end: 0.5, words: [[0, 0.5]] }];
+
+  const response = await transcribe(pcm);
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { transcript: transcriber.result });
+  assert.deepEqual([...transcriber.calls[0]], [0, 0.5, -1, 32767 / 32768]);
+
+  assert.equal((await transcribe(pcm, { Cookie: '' })).status, 401);
+  assert.equal((await transcribe(pcm, { 'Content-Type': 'text/plain' })).status, 415);
+  assert.equal((await transcribe(new Uint8Array(3))).status, 400);
+  assert.equal((await transcribe(new Uint8Array(21 * 1024 * 1024))).status, 413);
+
+  transcriber.transcribe = async () => {
+    throw new Error('model missing');
+  };
+  const failed = await transcribe(pcm);
+  assert.equal(failed.status, 503);
+  assert.match((await failed.json()).error, /Couldn’t transcribe/);
+  assert.equal(transcriber.calls.length, 1);
+});
+
+test('groups word timestamps into sentences', () => {
+  const words = [
+    [' Hello', [0, 0.4]],
+    [' there.', [0.4, 0.9]],
+    [' Then', [1, 1.2]],
+    [' a', [1.2, 1.3]],
+    [' pause', [1.3, 1.6]],
+    [' and', [4, 4.2]],
+    ['', [4.2, 4.3]],
+    [' on.', [4.3, 4.6]],
+  ];
+  assert.deepEqual(toSentences(words.map(([text, timestamp]) => ({ text, timestamp }))), [
+    { text: 'Hello there.', start: 0, end: 0.9, words: [[0, 0.4], [0.4, 0.9]] },
+    { text: 'Then a pause', start: 1, end: 1.6, words: [[1, 1.2], [1.2, 1.3], [1.3, 1.6]] },
+    { text: 'and on.', start: 4, end: 4.6, words: [[4, 4.2], [4.3, 4.6]] },
+  ]);
 });

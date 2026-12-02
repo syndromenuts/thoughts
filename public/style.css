@@ -40,6 +40,20 @@ button {
 }
 .quiet { padding: 0.25rem; background: none; color: var(--muted); font: 400 0.95rem var(--sans); text-decoration: none; }
 .quiet:hover { color: var(--text); }
+.secondary { border: 1px solid var(--accent); background: none; color: var(--accent); }
+.secondary.recording { border-color: var(--error); color: var(--error); font-variant-numeric: tabular-nums; }
+.secondary.recording::before {
+  content: '';
+  display: inline-block;
+  width: 0.55rem;
+  height: 0.55rem;
+  margin-right: 0.45rem;
+  border-radius: 50%;
+  background: currentColor;
+  animation: pulse 1.2s ease-in-out infinite;
+}
+@keyframes pulse { 50% { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) { .secondary.recording::before { animation: none; } }
 
 .page {
   display: grid;
@@ -135,6 +149,22 @@ h1 { margin: 0; font: 600 1rem var(--sans); }
   border-left: 2px dotted var(--accent);
 }
 .error { color: var(--error); }
+.actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem; }
+
+/* A draft with a recording shows it and its transcript instead of the text editor. */
+.composer.has-recording trix-toolbar,
+.composer.has-recording trix-editor { display: none; }
+.voice-draft { flex: 1; margin-top: 0.75rem; }
+.voice-draft > .note { margin-top: 1rem; }
+.transcript-editor { margin-top: 0.5rem; }
+.transcript-editor .sentence {
+  margin: 0 -0.35rem;
+  padding: 0.1rem 0.35rem;
+  border-radius: 4px;
+  cursor: text;
+}
+.transcript-editor .sentence:hover { background: var(--bg); }
+.transcript-editor .sentence:focus { outline: 1px solid var(--line); background: var(--bg); }
 
 /* Texts */
 
@@ -157,9 +187,26 @@ h1 { margin: 0; font: 600 1rem var(--sans); }
   height: var(--post-gap);
   border-left: 2px dotted var(--accent);
 }
-.post > time, .post-date { color: var(--muted); font: 0.875rem var(--sans); }
+.post > time, .post > .duration, .post-date { color: var(--muted); font: 0.875rem var(--sans); }
 .post h2 { margin: 0.35rem 0 0; font-size: 1.75rem; line-height: 1.25; text-wrap: balance; }
 .empty { color: var(--muted); }
+
+/* Voice entries: the recording first, its transcript folded away. */
+.player { margin-top: 0.75rem; }
+.player audio { display: block; width: 100%; }
+.transcript { margin-top: 1rem; }
+.transcript summary {
+  width: fit-content;
+  color: var(--muted);
+  font: 0.875rem var(--sans);
+  cursor: pointer;
+}
+.transcript summary:hover { color: var(--text); }
+.transcript .content [data-start] { cursor: pointer; }
+.transcript .content p + p { margin-top: 0.9rem; }
+/* Follows the recording as it plays. */
+.speaking { background: light-dark(#e3f0f4, #22343b); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.spoken { border-radius: 3px; background: light-dark(#b9dbe6, #2f5866); }
 
 .content { margin-top: 0.75rem; }
 .content > :first-child { margin-top: 0; }

@@ -12,6 +12,7 @@
     "lint": "eslint . --max-warnings 0"
   },
   "dependencies": {
+    "@huggingface/transformers": "^4.3.2",
     "sanitize-html": "^2.18.2",
     "trix": "^2.1.19"
   },

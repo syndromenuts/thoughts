@@ -33,19 +33,70 @@ const shortDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' });
 const time = (post, format) =>
   `<time datetime="${escapeHtml(post.created_at)}">${format.format(new Date(post.created_at))}</time>`;
 
+// A silence this long between sentences starts a new paragraph.
+const PARAGRAPH_PAUSE = 2;
+
+export function formatDuration(seconds) {
+  const total = Math.round(seconds);
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor(total / 60) % 60;
+  const rest = String(total % 60).padStart(2, '0');
+  return hours ? `${hours}:${String(minutes).padStart(2, '0')}:${rest}` : `${minutes}:${rest}`;
+}
+
+// Every sentence and word carries its times, so app.js can follow along with the audio.
+function renderSentence({ text, start, end, words }) {
+  const inner = words
+    ? text
+        .split(' ')
+        .map((word, i) => `<span data-start="${words[i][0]}" data-end="${words[i][1]}">${escapeHtml(word)}</span>`)
+        .join(' ')
+    : escapeHtml(text);
+  return `<span class="sentence" data-start="${start}" data-end="${end}">${inner}</span>`;
+}
+
+function renderTranscript(sentences) {
+  const paragraphs = [];
+  let previousEnd = -Infinity;
+  for (const sentence of sentences) {
+    if (sentence.start - previousEnd >= PARAGRAPH_PAUSE) paragraphs.push([]);
+    paragraphs.at(-1).push(renderSentence(sentence));
+    previousEnd = sentence.end;
+  }
+  return paragraphs.map((sentences) => `<p>${sentences.join(' ')}</p>`).join('\n');
+}
+
+// The recording comes first. Its transcript is folded away until opened.
+function renderRecording(post) {
+  const { transcript } = post.recording;
+  return `<div class="player">
+    <audio controls preload="metadata" src="/recordings/${post.id}"></audio>
+  </div>
+  ${
+    transcript.length
+      ? `<details class="transcript">
+    <summary>Transcript</summary>
+    <div class="content" data-transcript>${renderTranscript(transcript)}</div>
+  </details>`
+      : ''
+  }`;
+}
+
 export function renderArticle(post) {
-  return `<article class="post" data-stop data-seq="${post.seq}">
-  ${time(post, fullDate)}
+  const { recording } = post;
+  return `<article class="post${recording ? ' voice' : ''}" data-stop data-seq="${post.seq}">
+  ${time(post, fullDate)}${recording ? `<span class="duration"> · ${formatDuration(recording.duration)}</span>` : ''}
   ${post.title ? `<h2>${escapeHtml(post.title)}</h2>` : ''}
-  <div class="content">${post.content}</div>
+  ${recording ? renderRecording(post) : `<div class="content">${post.content}</div>`}
 </article>`;
 }
 
 // Plain list items, not links: the timeline is for scrolling only.
 export function renderMarker(post) {
+  const title = post.title || (post.recording ? 'Voice recording' : '');
   return `<li class="marker" data-seq="${post.seq}">
   ${time(post, shortDate)}
-  ${post.title ? `<span class="marker-title">${escapeHtml(post.title)}</span>` : ''}
+  ${title ? `<span class="marker-title">${escapeHtml(title)}</span>` : ''}
 </li>`;
 }
 
@@ -76,10 +127,19 @@ const EDITOR = `<form class="composer" id="composer" data-stop>
     <input class="title-input" id="title" type="text" maxlength="200" placeholder="Title (optional)" aria-label="Title (optional)" autocomplete="off">
     <input id="content" type="hidden">
     <trix-editor class="content" input="content" toolbar="toolbar" placeholder="What are you thinking?" aria-label="Contents"></trix-editor>
+    <div class="voice-draft" id="voice-draft" hidden>
+      <div class="player"><audio id="draft-audio" controls></audio></div>
+      <p class="note" id="transcript-note">Transcript. Click any sentence to correct it.</p>
+      <div class="content transcript-editor" id="transcript-editor" data-transcript aria-label="Transcript"></div>
+    </div>
   </div>
   <div class="composer-footer">
     <p class="note" id="status" role="status">Once published, a text can’t be changed or removed.</p>
-    <button type="submit">Publish</button>
+    <div class="actions">
+      <button type="button" class="secondary" id="record" hidden>Record</button>
+      <button type="button" class="quiet" id="remove-recording" hidden>Remove recording</button>
+      <button type="submit">Publish</button>
+    </div>
   </div>
   <noscript><p>Writing needs JavaScript. You can still read below.</p></noscript>
 </form>`;
