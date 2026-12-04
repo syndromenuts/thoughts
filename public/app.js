@@ -3,6 +3,24 @@ const rail = document.getElementById('rail');
 const markers = document.getElementById('markers');
 const currentLabel = document.getElementById('current-label');
 
+/* ---------- Dates in the reader's time zone ---------- */
+
+// The same options as DATE_FORMATS in render.js, without a time zone, so the
+// browser uses the reader's own.
+const dateFormats = {
+  full: new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeStyle: 'short' }),
+  short: new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' }),
+};
+
+function localizeDates(root) {
+  for (const time of root.querySelectorAll('time[datetime][data-format]')) {
+    const format = dateFormats[time.dataset.format];
+    const date = new Date(time.dateTime);
+    if (format && !Number.isNaN(date.getTime())) time.textContent = format.format(date);
+  }
+}
+localizeDates(document);
+
 /* ---------- Scroll sync between the texts and the timeline ---------- */
 
 // Each stop pairs a page scroll position with the rail position that centers
@@ -382,6 +400,7 @@ function setUpComposer() {
     const template = document.createElement('template');
     template.innerHTML = html;
     const element = template.content.firstElementChild;
+    localizeDates(element);
     const older = [...parent.children].find((child) => Number(child.dataset.seq) < seq);
     parent.insertBefore(element, older ?? null);
     return element;

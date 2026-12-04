@@ -9,7 +9,6 @@ services:
     environment:
       THOUGHTS_PASSWORD: ${THOUGHTS_PASSWORD:?Set THOUGHTS_PASSWORD in .env}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
-      TZ: ${TZ:-UTC}
     volumes:
       - thoughts-data:/data
 

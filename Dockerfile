@@ -1,6 +1,6 @@
 FROM docker.io/library/node:26-slim
 
-ENV NODE_ENV=production PORT=3000 DB_PATH=/data/thoughts.db TZ=UTC MODELS_PATH=/app/models
+ENV NODE_ENV=production PORT=3000 DB_PATH=/data/thoughts.db MODELS_PATH=/app/models
 WORKDIR /app
 
 # The transcription runtime ships binaries for every platform, plus a GPU

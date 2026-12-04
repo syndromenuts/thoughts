@@ -27,7 +27,6 @@ Create a `.env` file next to `compose.yaml`. Git ignores it. Use a long, random 
 
 ```sh
 THOUGHTS_PASSWORD='a-long-random-password'
-TZ=UTC
 ```
 
 Then build and start it:
@@ -47,7 +46,6 @@ docker compose up -d --no-build
 | Setting | Default | Purpose |
 |---|---|---|
 | `THOUGHTS_PASSWORD` | none (required) | Password for publishing. Changing it logs out every session. |
-| `TZ` | `UTC` in the container, system timezone locally | Timezone for displayed dates, such as `Europe/Paris` |
 | `COOKIE_SECURE` | `true` | Set to `false` only to test over plain HTTP. |
 | `PORT` | `3000` | Port the server listens on. `compose.yaml` expects 3000. |
 | `DB_PATH` | `./data/thoughts.db` (`/data/thoughts.db` in the image) | Database file |

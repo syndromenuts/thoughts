@@ -27,11 +27,17 @@ export function isBlank(html) {
   return text.replace(/&nbsp;|[\s\u200B-\u200D\u2060\uFEFF]/g, '') === '';
 }
 
-// Uses the server's TZ, so every reader sees the same date.
-const fullDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeStyle: 'short' });
-const shortDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' });
+// Dates are stored and rendered in UTC. app.js rewrites each one in the reader's
+// own time zone, using the same options, which data-format names.
+const DATE_FORMATS = {
+  full: { dateStyle: 'long', timeStyle: 'short' },
+  short: { dateStyle: 'medium' },
+};
+const formatters = Object.fromEntries(
+  Object.entries(DATE_FORMATS).map(([name, options]) => [name, new Intl.DateTimeFormat('en-US', { ...options, timeZone: 'UTC' })]),
+);
 const time = (post, format) =>
-  `<time datetime="${escapeHtml(post.created_at)}">${format.format(new Date(post.created_at))}</time>`;
+  `<time datetime="${escapeHtml(post.created_at)}" data-format="${format}">${formatters[format].format(new Date(post.created_at))}</time>`;
 
 // A silence this long between sentences starts a new paragraph.
 const PARAGRAPH_PAUSE = 2;
@@ -85,7 +91,7 @@ function renderRecording(post) {
 export function renderArticle(post) {
   const { recording } = post;
   return `<article class="post${recording ? ' voice' : ''}" data-stop data-seq="${post.seq}">
-  ${time(post, fullDate)}${recording ? `<span class="duration"> · ${formatDuration(recording.duration)}</span>` : ''}
+  ${time(post, 'full')}${recording ? `<span class="duration"> · ${formatDuration(recording.duration)}</span>` : ''}
   ${post.title ? `<h2>${escapeHtml(post.title)}</h2>` : ''}
   ${recording ? renderRecording(post) : `<div class="content">${post.content}</div>`}
 </article>`;
@@ -95,7 +101,7 @@ export function renderArticle(post) {
 export function renderMarker(post) {
   const title = post.title || (post.recording ? 'Voice recording' : '');
   return `<li class="marker" data-seq="${post.seq}">
-  ${time(post, shortDate)}
+  ${time(post, 'short')}
   ${title ? `<span class="marker-title">${escapeHtml(title)}</span>` : ''}
 </li>`;
 }
