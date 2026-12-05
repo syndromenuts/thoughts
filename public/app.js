@@ -216,6 +216,27 @@ document.addEventListener(
 );
 document.addEventListener('seeked', (event) => highlightSpoken(event.target), true);
 
+// A recording made in one browser may be in a format another can't play.
+function showUnplayable(audio) {
+  const note = audio.parentElement.querySelector('.unplayable');
+  if (!note) return;
+  audio.hidden = true;
+  note.hidden = false;
+}
+for (const audio of document.querySelectorAll('audio[data-type]')) {
+  if (!audio.canPlayType(audio.dataset.type)) showUnplayable(audio);
+}
+// canPlayType can say "maybe" and still fail, so a decoding error counts too.
+document.addEventListener(
+  'error',
+  (event) => {
+    const { target } = event;
+    const code = target instanceof HTMLAudioElement && target.error?.code;
+    if (code === MediaError.MEDIA_ERR_DECODE || code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED) showUnplayable(target);
+  },
+  true,
+);
+
 // Clicking a published word plays the recording from there.
 posts.addEventListener('click', (event) => {
   const word = event.target.closest('[data-transcript] [data-start]');
@@ -482,7 +503,8 @@ function setUpComposer() {
   async function startRecording() {
     let stream;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      // Mono: a second channel would spend bits on the same voice.
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1 } });
     } catch {
       showStatus('Couldn’t use the microphone. Check that this site is allowed to use it.', { error: true });
       return;
@@ -491,7 +513,9 @@ function setUpComposer() {
       MediaRecorder.isTypeSupported(type),
     );
     const chunks = [];
-    recorder = new MediaRecorder(stream, { mimeType: type, audioBitsPerSecond: 48_000 });
+    // Opus keeps speech clear at 24 kbps. Safari's AAC needs more to sound right.
+    const bitrate = type?.includes('opus') ? 24_000 : 48_000;
+    recorder = new MediaRecorder(stream, { mimeType: type, audioBitsPerSecond: bitrate });
     recorder.addEventListener('dataavailable', (event) => {
       if (event.data.size) chunks.push(event.data);
     });

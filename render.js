@@ -73,10 +73,16 @@ function renderTranscript(sentences) {
 }
 
 // The recording comes first. Its transcript is folded away until opened.
+// Older browsers can't play every format another browser records (Safari and
+// WebM, for one). For them the player gives way to a download link.
+const EXTENSIONS = { webm: 'webm', ogg: 'ogg', mp4: 'm4a' };
+
 function renderRecording(post) {
-  const { transcript } = post.recording;
+  const { type, transcript } = post.recording;
+  const extension = EXTENSIONS[type.match(/^audio\/(\w+)/)?.[1]] ?? 'audio';
   return `<div class="player">
-    <audio controls preload="metadata" src="/recordings/${post.id}"></audio>
+    <audio controls preload="metadata" src="/recordings/${post.id}" data-type="${escapeHtml(type)}"></audio>
+    <p class="note unplayable" hidden>This browser can’t play this recording. <a href="/recordings/${post.id}" download="recording.${extension}">Download it</a>${transcript.length ? ' or read the transcript below' : ''}.</p>
   </div>
   ${
     transcript.length

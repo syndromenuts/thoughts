@@ -244,7 +244,12 @@ test('publishes a voice recording with a timed, folded transcript', async () => 
   assert.equal(response.status, 201);
   const { article, marker } = await response.json();
   assert.match(marker, /Voice recording/);
-  assert.match(article, new RegExp(`<audio controls preload="metadata" src="/recordings/${id}">`));
+  assert.match(
+    article,
+    new RegExp(`<audio controls preload="metadata" src="/recordings/${id}" data-type="audio/webm;codecs=opus">`),
+  );
+  // Browsers that can't play the format get a download link instead.
+  assert.match(article, new RegExp(`<a href="/recordings/${id}" download="recording.webm">`));
   assert.match(article, /0:04/);
   // The player comes before the transcript, which starts folded.
   assert.ok(article.indexOf('<audio') < article.indexOf('<details class="transcript">'));
